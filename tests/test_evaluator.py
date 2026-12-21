@@ -164,6 +164,30 @@ class TestMinScoreAggregator:
         _, overall = agg.aggregate_steps(steps, rubric)
         assert overall == 3.0
 
+    def test_per_dimension_minimum_across_steps(self):
+        rubric = _make_rubric([1.0, 1.0])
+        steps = _make_steps(
+            [
+                [("Dim0", 5, 1.0), ("Dim1", 5, 1.0)],
+                [("Dim0", 2, 1.0), ("Dim1", 5, 1.0)],
+                [("Dim0", 4, 1.0), ("Dim1", 5, 1.0)],
+            ]
+        )
+        dim_globals, overall = MinScoreAggregator().aggregate_steps(steps, rubric)
+        assert dim_globals["Dim0"] == 2.0
+        assert overall == 2.0
+
+    def test_low_confidence_step_does_not_set_the_floor(self):
+        rubric = _make_rubric([1.0, 1.0])
+        steps = _make_steps(
+            [
+                [("Dim0", 5, 1.0), ("Dim1", 5, 1.0)],
+                [("Dim0", 4, 0.25), ("Dim1", 5, 1.0)],
+            ]
+        )
+        dim_globals, _ = MinScoreAggregator().aggregate_steps(steps, rubric)
+        assert dim_globals["Dim0"] == 4.0
+
 
 @pytest.mark.asyncio
 async def test_llm_evaluator_max_tokens(

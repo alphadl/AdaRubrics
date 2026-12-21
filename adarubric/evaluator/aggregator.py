@@ -146,6 +146,11 @@ class GeometricMeanAggregator(AggregationStrategy):
 class MinScoreAggregator(AggregationStrategy):
     """Overall score = minimum per-dimension global score.
 
+    Per-dimension global score = the lowest step score for that dimension, as
+    defined for Min Score in Eq. (6) of the paper: ``s_j = min_k s_{k,j}``.
+    Averaging across steps first would let a single strong step hide a step that
+    failed the dimension, which is the case this aggregator exists to catch.
+
     Useful for safety-critical evaluations where one failing dimension
     should veto the entire trajectory regardless of other scores.
     """
@@ -162,14 +167,14 @@ class MinScoreAggregator(AggregationStrategy):
         for step_eval in step_evaluations:
             for ds in step_eval.dimension_scores:
                 if ds.dimension_name in dim_scores:
-                    dim_scores[ds.dimension_name].append(ds.score * ds.confidence)
+                    dim_scores[ds.dimension_name].append(ds.score)
 
         dimension_globals: dict[str, float] = {}
         for dim_name, scores in dim_scores.items():
             if not scores:
                 dimension_globals[dim_name] = 0.0
                 continue
-            dimension_globals[dim_name] = sum(scores) / len(scores)
+            dimension_globals[dim_name] = min(scores)
 
         if not dimension_globals:
             return {}, 0.0
